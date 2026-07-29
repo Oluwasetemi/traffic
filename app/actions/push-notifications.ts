@@ -1,10 +1,20 @@
 'use server'
 
 import webpush, { PushSubscription as WebPushSubscription } from 'web-push'
+import { headers } from 'next/headers'
 import { db } from '../lib/db'
+import { auth } from '../lib/auth'
 import { pushSubscription } from '../lib/db/schema'
 import { eq, count } from 'drizzle-orm'
 import { nanoid } from 'nanoid'
+
+async function requireAuth() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) {
+    throw new Error('Unauthorized')
+  }
+  return session
+}
 
 const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
 const privateKey = process.env.VAPID_PRIVATE_KEY
@@ -24,6 +34,11 @@ if (publicKey && privateKey) {
 // Database-backed subscription storage
 
 export async function subscribeUser(subscription: WebPushSubscription, userId: string) {
+  const session = await requireAuth()
+  if (session.user.id !== userId) {
+    throw new Error('Forbidden')
+  }
+
   try {
     // Store subscription in database
     const endpoint = subscription.endpoint
@@ -71,8 +86,12 @@ export async function subscribeUser(subscription: WebPushSubscription, userId: s
 }
 
 export async function unsubscribeUser(endpoint: string) {
+  const session = await requireAuth()
+
   try {
-    await db.delete(pushSubscription).where(eq(pushSubscription.endpoint, endpoint))
+    await db
+      .delete(pushSubscription)
+      .where(eq(pushSubscription.endpoint, endpoint))
 
     console.log('User unsubscribed')
 
@@ -84,6 +103,8 @@ export async function unsubscribeUser(endpoint: string) {
 }
 
 export async function sendNotification(message: string, targetUserId?: string) {
+  await requireAuth()
+
   try {
     const payload = JSON.stringify({
       title: 'Jamaica Traffic Dashboard',

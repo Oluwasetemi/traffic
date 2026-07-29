@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { nextCookies } from 'better-auth/next-js'
+import { notNullish } from '@setemiojo/utils'
 import { db } from './db'
 import * as schema from './db/schema'
 
@@ -37,7 +38,7 @@ export const auth = betterAuth({
     process.env.DEPLOY_URL, // Netlify deploy-specific URL
     process.env.DEPLOY_PRIME_URL, // Netlify primary URL for deploy context
     'http://localhost:3000',
-  ].filter(Boolean) as string[],
+  ].filter(notNullish),
 })
 
 export type Session = typeof auth.$Infer.Session

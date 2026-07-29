@@ -1,3 +1,4 @@
+import { clamp } from '@setemiojo/utils'
 import type { ImageQualityMetrics, ImageQualityResult } from '../types/ocr'
 
 /**
@@ -197,9 +198,9 @@ export function preprocessImageForOCR(
   // Apply contrast enhancement
   const factor = 1.5 // Contrast factor
   for (let i = 0; i < data.length; i += 4) {
-    data[i] = Math.min(255, Math.max(0, factor * (data[i] - 128) + 128))
-    data[i + 1] = Math.min(255, Math.max(0, factor * (data[i + 1] - 128) + 128))
-    data[i + 2] = Math.min(255, Math.max(0, factor * (data[i + 2] - 128) + 128))
+    data[i] = clamp(factor * (data[i] - 128) + 128, 0, 255)
+    data[i + 1] = clamp(factor * (data[i + 1] - 128) + 128, 0, 255)
+    data[i + 2] = clamp(factor * (data[i + 2] - 128) + 128, 0, 255)
   }
 
   ctx.putImageData(imageData, 0, 0)

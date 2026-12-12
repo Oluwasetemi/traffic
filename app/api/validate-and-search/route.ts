@@ -90,8 +90,12 @@ export async function POST(request: NextRequest) {
             'Origin': 'https://trafficticketlookup.gov.jm',
             'Referer': 'https://trafficticketlookup.gov.jm/',
           },
+          // Gov API v2 expects full ISO date strings (matches its own frontend)
           body: JSON.stringify({
-            ...body,
+            driversLicNo: body.driversLicNo,
+            controlNo: body.controlNo,
+            origLicIssueDate: new Date(origLicIssueDateTimestamp).toISOString(),
+            dateOfBirth: new Date(dateOfBirthTimestamp).toISOString(),
             ipAddress: ip,
           }),
           signal: validationController.signal,
@@ -120,25 +124,24 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Defensively parse validation response
+    // Defensively parse validation response.
+    // Gov API v2: an invalid licence returns 200 with an EMPTY body; a valid
+    // licence returns a driver object (e.g. { firstName, lastName, ... }).
+    // Older responses (boolean or { isValid }) are still handled.
     let isValid = false
     try {
-      const validationData = await validationResponse.json()
+      const raw = (await validationResponse.text()).trim()
+      const validationData: unknown = raw ? JSON.parse(raw) : null
 
-      // Handle boolean response
       if (typeof validationData === 'boolean') {
         isValid = validationData
-      }
-      // Handle object response with isValid property
-      else if (validationData && typeof validationData === 'object' && 'isValid' in validationData) {
-        isValid = validationData.isValid === true
-      }
-      // Handle any truthy value as valid (fallback)
-      else if (validationData === true) {
-        isValid = true
+      } else if (validationData && typeof validationData === 'object') {
+        isValid = 'isValid' in validationData
+          ? (validationData as { isValid?: unknown }).isValid === true
+          : true
       }
     } catch {
-      // Non-JSON or invalid response - treat as invalid
+      // Non-JSON response - treat as invalid
       return NextResponse.json({ isValid: false })
     }
 
